@@ -1,7 +1,7 @@
 def calculate_sma(prices, period):
 # Calculate the Simple Moving Average.
 if period <= 0:
-raise ValueError(“Period must be positive.”)
+raise ValueError("Period must be positive.")
 
 if len(prices) < period:
     return None
@@ -11,7 +11,7 @@ return sum(window) / period
 def calculate_ema(prices, period):
 #Calculate the Exponential Moving Average.
 if period <= 0:
-raise ValueError(“Period must be positive.”)
+raise ValueError("Period must be positive.")
 
 if len(prices) < period:
     return None
@@ -24,7 +24,7 @@ return ema
 def calculate_rsi(prices, period=14):
 #Calculate RSI using average gains and losses.
 if period <= 0:
-raise ValueError(“Period must be positive.”)
+raise ValueError("Period must be positive.")
 
 if len(prices) < period + 1:
     return None
