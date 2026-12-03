@@ -9,7 +9,7 @@ window = prices[-period:]
 return sum(window) / period
 
 def calculate_ema(prices, period):
-“”“Calculate the Exponential Moving Average.”””
+#Calculate the Exponential Moving Average.
 if period <= 0:
 raise ValueError(“Period must be positive.”)
 
@@ -22,7 +22,7 @@ for price in prices[period:]:
 return ema
 
 def calculate_rsi(prices, period=14):
-“”“Calculate RSI using average gains and losses.”””
+#Calculate RSI using average gains and losses.
 if period <= 0:
 raise ValueError(“Period must be positive.”)
 
