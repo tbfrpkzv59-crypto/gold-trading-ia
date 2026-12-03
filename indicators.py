@@ -1,5 +1,5 @@
 def calculate_sma(prices, period):
-“”“Calculate the Simple Moving Average.”””
+# Calculate the Simple Moving Average.
 if period <= 0:
 raise ValueError(“Period must be positive.”)
 
