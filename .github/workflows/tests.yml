@@ -1,16 +1,16 @@
 name: Python Tests
 
 on:
-push:
-pull_request:
+push: {}
+pull_request: {}
 
 jobs:
 test:
 runs-on: ubuntu-latest
-
 steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+- name: Checkout repository
+uses: actions/checkout@v4
+
   - name: Set up Python
     uses: actions/setup-python@v5
     with:
@@ -21,16 +21,8 @@ steps:
       find . -maxdepth 3 -type f -print
   - name: Inspect analysis engine
     run: |
-      python - <<'PY'
-      import inspect
-      import analysis_engine
-      print("=== MODULE FILE ===")
-      print(analysis_engine.__file__)
-      print("=== FUNCTION LOADED BY GITHUB ===")
-      print(inspect.getsource(analysis_engine.analyze_market))
-      print("=== RESULT FOR TEST DATA ===")
-      prices = [2000 + i for i in range(60)]
-      print(analysis_engine.analyze_market(prices))
-      PY
+      python -c "import analysis_engine; print('MODULE FILE:', analysis_engine.__file__)"
+      python -c "import inspect, analysis_engine; print(inspect.getsource(analysis_engine.analyze_market))"
+      python -c "import analysis_engine; print('TEST RESULT:', analysis_engine.analyze_market([2000 + i for i in range(60)]))"
   - name: Run tests
     run: python -m unittest -v test_analysis
