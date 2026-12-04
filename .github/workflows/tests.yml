@@ -1,8 +1,6 @@
 name: Python Tests
 
-on:
-push: {}
-pull_request: {}
+on: [push, pull_request]
 
 jobs:
 test:
@@ -15,14 +13,7 @@ uses: actions/checkout@v4
     uses: actions/setup-python@v5
     with:
       python-version: "3.12"
-  - name: Show repository files
-    run: |
-      pwd
-      find . -maxdepth 3 -type f -print
-  - name: Inspect analysis engine
-    run: |
-      python -c "import analysis_engine; print('MODULE FILE:', analysis_engine.__file__)"
-      python -c "import inspect, analysis_engine; print(inspect.getsource(analysis_engine.analyze_market))"
-      python -c "import analysis_engine; print('TEST RESULT:', analysis_engine.analyze_market([2000 + i for i in range(60)]))"
+  - name: Show files
+    run: ls -la
   - name: Run tests
     run: python -m unittest -v test_analysis
