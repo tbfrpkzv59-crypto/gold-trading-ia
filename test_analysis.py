@@ -1,24 +1,27 @@
-Run python -m unittest -v test_analysis
-Traceback (most recent call last):
-  File "<frozen runpy>", line 198, in _run_module_as_main
-  File "<frozen runpy>", line 88, in _run_code
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/__main__.py", line 18, in <module>
-    main(module=None)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/main.py", line 104, in __init__
-    self.parseArgs(argv)
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/main.py", line 153, in parseArgs
-    self.createTests()
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/main.py", line 164, in createTests
-    self.test = self.testLoader.loadTestsFromNames(self.testNames,
-                
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/loader.py", line 207, in loadTestsFromNames
-    suites = [self.loadTestsFromName(name, module) for name in names]
-              
-  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/unittest/loader.py", line 137, in loadTestsFromName
-    module = __import__(module_name)
-             ^^^^^^^^^^^^^^^^^^^^^^^
-  File "/home/runner/work/gold-trading-ia/gold-trading-ia/test_analysis.py", line 15
-    Ran 3 tests in 0.001s
-                       ^
-SyntaxError: invalid decimal literal
-Error: Process completed with exit code
+import unittest
+from analysis_engine import analyze_market
+
+
+class TestAnalysis(unittest.TestCase):
+
+    def test_invalid_data(self):
+        result = analyze_market([2000, -10, 2020])
+        self.assertEqual(result["status"], "invalid_data")
+
+    def test_insufficient_data(self):
+        result = analyze_market([2000, 2010, 2020])
+        self.assertEqual(result["status"], "insufficient_data")
+
+    def test_valid_data(self):
+        prices = [2000 + i for i in range(60)]
+        result = analyze_market(prices)
+
+        self.assertEqual(result["status"], "success")
+        self.assertIn(
+            result["assessment"],
+            ["Bullish trend", "Bearish trend", "No clear trend"]
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
