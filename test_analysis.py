@@ -1,19 +1,18 @@
-import unittest
-from analysis_engine import analyze_market
-class TestAnalysis(unittest.TestCase):
-    def test_invalid_data(self):
-        result = analyze_market([2000, -10, 2020])
-        self.assertEqual(result["status"], "invalid_data")
-    def test_insufficient_data(self):
-        result = analyze_market([2000, 2010, 2020])
-        self.assertEqual(result["status"], "insufficient_data")
-    def test_valid_data(self):
-        prices = [2000 + i for i in range(60)]
-        result = analyze_market(prices)
-        self.assertEqual(result["status"], "success")
-        self.assertIn(
-            result["assessment"],
-            ["BULLISH", "BEARISH", "NEUTRAL"]
-        )
-if __name__ == "__main__":
-    unittest.main()
+Run python -m unittest -v test_analysis
+test_insufficient_data (test_analysis.TestAnalysis.test_insufficient_data) ... ok
+test_invalid_data (test_analysis.TestAnalysis.test_invalid_data) ... ok
+test_valid_data (test_analysis.TestAnalysis.test_valid_data) ... FAIL
+
+======================================================================
+FAIL: test_valid_data (test_analysis.TestAnalysis.test_valid_data)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/gold-trading-ia/gold-trading-ia/test_analysis.py", line 14, in test_valid_data
+    self.assertIn(
+AssertionError: 'No clear trend' not found in ['BULLISH', 'BEARISH', 'NEUTRAL']
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.001s
+
+FAILED (failures=1)
+Error: Process completed with exit code 1.
