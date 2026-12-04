@@ -18,4 +18,4 @@ jobs:
         run: ls -la
 
       - name: Run tests
-        run: python -m unittest -v test_analysis
+        run: python -m unittest discover -v -p "test_*.py"
