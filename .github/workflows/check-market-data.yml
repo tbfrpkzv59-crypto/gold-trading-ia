@@ -1,6 +1,9 @@
 name: Check Live Gold Data
 on:
   workflow_dispatch:
+
+  schedule:
+    - cron: '*/15 * * * *'
 permissions:
   contents: read
 jobs:
