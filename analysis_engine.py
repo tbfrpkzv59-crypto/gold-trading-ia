@@ -61,11 +61,13 @@ def analyze_market(closes):
     if sma20 > sma50 and closes[-1] > ema20 and rsi14 < 70:
         signal = "BULLISH"
         assessment = "Bullish trend"
+
     elif sma20 < sma50 and closes[-1] < ema20 and rsi14 > 30:
         signal = "BEARISH"
         assessment = "Bearish trend"
+
     else:
-        signal = "NEUTRAL"
+        signal = "No clear trend"
         assessment = "No clear trend"
 
     return {
