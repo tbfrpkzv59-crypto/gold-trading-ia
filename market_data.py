@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
-PRICE_URL = “https://api.gold-api.com/price/XAU”
+PRICE_URL = "https://api.gold-api.com/price/XAU"
 
 def get_gold_price():
 “”“Fetch the latest available gold spot price in USD.”””
