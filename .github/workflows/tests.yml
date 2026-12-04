@@ -1,18 +1,19 @@
-name: Python Tests
-on:
-  push:
-  pull_request:
-jobs:
-  test:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Check repository files
-        run: ls -la
-      - name: Run tests
-        run: python -m unittest -v test_analysis
+import unittest
+from analysis_engine import analyze_market
+class TestAnalysis(unittest.TestCase):
+    def test_invalid_data(self):
+        result = analyze_market([2000, -10, 2020])
+        self.assertEqual(result["status"], "invalid_data")
+    def test_insufficient_data(self):
+        result = analyze_market([2000, 2010, 2020])
+        self.assertEqual(result["status"], "insufficient_data")
+    def test_valid_data(self):
+        prices = [2000 + i for i in range(60)]
+        result = analyze_market(prices)
+        self.assertEqual(result["status"], "success")
+        self.assertIn(
+            result["assessment"],
+            ["BULLISH", "BEARISH", "NEUTRAL"]
+        )
+if __name__ == "__main__":
+    unittest.main()
