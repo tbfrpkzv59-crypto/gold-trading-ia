@@ -41,6 +41,10 @@ def main():
             body = response.read().decode("utf-8")
     except HTTPError as exc:
         print(f"HTTP error {exc.code}")
+        print("Body:", exc.read().decode("utf-8", errors="replace")[:500])
+        for name, value in exc.headers.items():
+            if any(w in name.lower() for w in ("rate", "limit", "retry", "remaining", "reset")):
+                print(f"Header {name}: {value}")
         return 1
     except (URLError, TimeoutError) as exc:
         print(f"Network error: {exc}")
