@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 
 BASE_URL = "https://api.gold-api.com/ohlc/XAU"
 DAY = 24 * 60 * 60
+DAYS_BACK = 45
 
 
 def fetch(api_key, start, end):
@@ -23,14 +24,22 @@ def fetch(api_key, start, end):
         method="GET",
     )
     with urlopen(request, timeout=20) as response:
-        data = json.loads(response.read().decode("utf-8"))
-        limits = {
-            name: value
-            for name, value in response.headers.items()
-            if any(word in name.lower()
-                   for word in ("rate", "limit", "remaining", "quota", "retry"))
-        }
-    return data, limits
+        return json.loads(response.read().decode("utf-8"))
+
+
+def check(d):
+    try:
+        o, h, l, c = (d[k] for k in ("open", "high", "low", "close"))
+    except (KeyError, TypeError):
+        return "MISSING FIELDS"
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) or v <= 0
+           for v in (o, h, l, c)):
+        return "INVALID NUMBER"
+    if h < max(o, c, l) or l > min(o, c, h):
+        return "INCONSISTENT OHLC"
+    if o == h == l == c:
+        return "FLAT (no movement)"
+    return ""
 
 
 def main():
@@ -41,35 +50,35 @@ def main():
     today = datetime.now(timezone.utc).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
-    rows = []
-    limits = {}
-    print("TEST C: one request per completed UTC day (last 5 days)")
-    for k in range(5, 0, -1):
-        day_start = today - timedelta(days=k)
-        start = int(day_start.timestamp())
+    ok = errors = flagged = 0
+    print(f"TEST D: {DAYS_BACK} completed UTC days, one request each")
+    for k in range(DAYS_BACK, 0, -1):
+        day = today - timedelta(days=k)
+        start = int(day.timestamp())
+        label = f"{day.date()} {day.strftime('%a')}"
         try:
-            data, limits = fetch(api_key, start, start + DAY)
+            data = fetch(api_key, start, start + DAY)
         except HTTPError as exc:
-            print(f"  {day_start.date()} -> HTTP error {exc.code}")
-            return 1
+            errors += 1
+            print(f"  {label}  HTTP {exc.code}  Retry-After={exc.headers.get('Retry-After')}")
+            if exc.code == 429:
+                print("  Rate limit hit. Stopping.")
+                break
+            continue
         except (URLError, TimeoutError, json.JSONDecodeError) as exc:
-            print(f"  {day_start.date()} -> error: {exc}")
-            return 1
-        rows.append((day_start.date(), data))
+            errors += 1
+            print(f"  {label}  error: {exc}")
+            continue
+        problem = check(data)
+        ok += 1
+        if problem:
+            flagged += 1
         print(
-            f"  {day_start.date()}  O={data.get('open')}  H={data.get('high')}"
-            f"  L={data.get('low')}  C={data.get('close')}"
-            f"  start={data.get('startTimestamp')}  end={data.get('endTimestamp')}"
+            f"  {label}  O={data.get('open')} H={data.get('high')}"
+            f" L={data.get('low')} C={data.get('close')}  {problem}"
         )
-        time.sleep(0.5)
-    print("\nContinuity check (previous close vs next open):")
-    for (d1, a), (d2, b) in zip(rows, rows[1:]):
-        try:
-            diff = b["open"] - a["close"]
-            print(f"  {d1} close -> {d2} open: difference {diff:.2f}")
-        except (KeyError, TypeError):
-            print(f"  {d1} -> {d2}: cannot compare")
-    print(f"\nRate-limit headers seen: {limits if limits else 'none'}")
+        time.sleep(0.4)
+    print(f"\nSummary: ok={ok} errors={errors} flagged={flagged}")
     return 0
 
 
