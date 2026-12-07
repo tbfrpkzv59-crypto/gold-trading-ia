@@ -1,4 +1,5 @@
 import json
+import sys
 from datetime import datetime, timezone
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
@@ -67,4 +68,5 @@ if __name__ == "__main__":
         print(f"Data age: {gold['age_seconds']} seconds")
         print(f"Source: {gold['source']}")
     except RuntimeError as exc:
-        print(f"Market data error: {exc}")
+        print(f"Market data error: {exc}", file=sys.stderr)
+        sys.exit(1)
