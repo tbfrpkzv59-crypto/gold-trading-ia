@@ -139,6 +139,16 @@ def format_report(days, costs=COSTS):
         "Cost 0 only, by period (trades grouped by exit day):",
         f"  First 60%: {len(first)} trades, P&L {sum(t['pnl'] for t in first):.2f}",
         f"  Last 40%:  {len(second)} trades, P&L {sum(t['pnl'] for t in second):.2f}",
+    ]
+    longs = [t for t in base["trades"] if t["direction"] == 1]
+    shorts = [t for t in base["trades"] if t["direction"] == -1]
+    ranked = sorted(base["trades"], key=lambda t: t["pnl"], reverse=True)
+    top5 = sum(t["pnl"] for t in ranked[:5])
+    rest = sum(t["pnl"] for t in ranked[5:])
+    lines += [
+        f"  LONG trades:  {len(longs)}, P&L {sum(t['pnl'] for t in longs):.2f}",
+        f"  SHORT trades: {len(shorts)}, P&L {sum(t['pnl'] for t in shorts):.2f}",
+        f"  Best 5 trades P&L: {top5:.2f}  All other trades P&L: {rest:.2f}",
         "",
         "Trades (cost 0): direction | entry date -> exit date | P&L",
     ]
@@ -161,7 +171,12 @@ def main():
         print("GOLD_API_KEY is missing.", file=sys.stderr)
         return 1
     try:
-        series = fetch_daily_avg(api_key)
+        days_back = int(os.environ.get("BACKTEST_DAYS", "400"))
+    except ValueError:
+        print("BACKTEST_DAYS must be a whole number.", file=sys.stderr)
+        return 1
+    try:
+        series = fetch_daily_avg(api_key, days_back=days_back)
     except HistoricalDataError as exc:
         print(f"Historical data error: {exc}", file=sys.stderr)
         return 1
