@@ -14,4 +14,5 @@ jobs:
       - name: Run backtest
         env:
           GOLD_API_KEY: ${{ secrets.GOLD_API_KEY }}
+          BACKTEST_DAYS: "1800"
         run: python backtest.py
