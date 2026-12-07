@@ -1,7 +1,6 @@
 name: Check Live Gold Data
 on:
   workflow_dispatch:
-
   schedule:
     - cron: '*/15 * * * *'
 permissions:
@@ -18,7 +17,3 @@ jobs:
           python-version: "3.12"
       - name: Fetch live gold price
         run: python market_data.py
-      - name: Fetch historical gold data
-        env:
-          GOLD_API_KEY: ${{ secrets.GOLD_API_KEY }}
-        run: python historical_data.py
