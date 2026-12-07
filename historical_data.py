@@ -1,28 +1,62 @@
 import json
+import math
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-API_URL = "https://api.gold-api.com/ohlc/XAU"
-DAYS = 365
-TIMEOUT = 20
-def fetch_historical_gold_data():
-    api_key = os.environ.get("GOLD_API_KEY")
-    if not api_key:
-        raise RuntimeError(
-            "GOLD_API_KEY is missing from the environment."
-        )
-    end_timestamp = int(time.time())
-    start_timestamp = end_timestamp - DAYS * 24 * 60 * 60
+
+HISTORY_URL = "https://api.gold-api.com/history"
+DAY_SECONDS = 24 * 60 * 60
+MIN_PRICES = 51  # needed by analyze_market()
+
+
+class HistoricalDataError(Exception):
+    """Raised when historical data cannot be fetched or is invalid."""
+
+
+def parse_daily_rows(rows):
+    """Validate raw API rows. Returns a sorted list of (date, avg_price)."""
+    if not isinstance(rows, list) or not rows:
+        raise HistoricalDataError("Response is not a non-empty list.")
+    seen = set()
+    series = []
+    for row in rows:
+        try:
+            day = datetime.strptime(row["day"], "%Y-%m-%d %H:%M:%S").date()
+            price = float(row["avg_price"])
+        except (KeyError, TypeError, ValueError) as exc:
+            raise HistoricalDataError(f"Bad row: {row!r}") from exc
+        if not math.isfinite(price) or price <= 0:
+            raise HistoricalDataError(f"Invalid price in row: {row!r}")
+        if day in seen:
+            raise HistoricalDataError(f"Duplicate day: {day}")
+        seen.add(day)
+        series.append((day, price))
+    series.sort()
+    return series
+
+
+def keep_trading_days(series, today):
+    """Drop Saturdays, Sundays (UTC) and today's incomplete day."""
+    return [(d, p) for d, p in series if d.weekday() < 5 and d < today]
+
+
+def fetch_daily_avg(api_key, days_back=400, now=None):
+    """One request to /history. Returns the validated daily average series."""
+    end = int(now if now is not None else time.time())
     params = urlencode({
-        "startTimestamp": start_timestamp,
-        "endTimestamp": end_timestamp,
+        "symbol": "XAU",
+        "startTimestamp": end - days_back * DAY_SECONDS,
+        "endTimestamp": end,
+        "groupBy": "day",
+        "aggregation": "avg",
+        "orderBy": "asc",
     })
     request = Request(
-        f"{API_URL}?{params}",
+        f"{HISTORY_URL}?{params}",
         headers={
             "x-api-key": api_key,
             "Accept": "application/json",
@@ -31,79 +65,40 @@ def fetch_historical_gold_data():
         method="GET",
     )
     try:
-        with urlopen(request, timeout=TIMEOUT) as response:
-            raw_data = response.read().decode("utf-8")
-            data = json.loads(raw_data)
+        with urlopen(request, timeout=30) as response:
+            body = response.read().decode("utf-8")
     except HTTPError as exc:
-        if exc.code in (401, 403):
-            raise RuntimeError(
-                "Authentication failed. Check GOLD_API_KEY "
-                "and API access permissions."
-            ) from exc
-        raise RuntimeError(
-            f"Gold API returned HTTP {exc.code}."
-        ) from exc
+        raise HistoricalDataError(f"HTTP error {exc.code}") from exc
     except (URLError, TimeoutError) as exc:
-        raise RuntimeError(
-            "Could not connect to the Gold API."
-        ) from exc
-    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
-        raise RuntimeError(
-            "The API returned invalid JSON."
-        ) from exc
-    if not isinstance(data, dict):
-        raise RuntimeError(
-            "Unexpected response: expected a JSON object."
-        )
-    required_fields = ("open", "high", "low", "close")
-    for field in required_fields:
-        value = data.get(field)
-        if (
-            not isinstance(value, (int, float))
-            or isinstance(value, bool)
-            or value <= 0
-        ):
-            raise RuntimeError(
-                f"Missing or invalid OHLC field: {field}."
-            )
-    if data["high"] < max(
-        data["open"], data["close"], data["low"]
-    ):
-        raise RuntimeError(
-            "Invalid OHLC data: high is inconsistent."
-        )
-    if data["low"] > min(
-        data["open"], data["close"], data["high"]
-    ):
-        raise RuntimeError(
-            "Invalid OHLC data: low is inconsistent."
-        )
-    return {
-        "open": float(data["open"]),
-        "high": float(data["high"]),
-        "low": float(data["low"]),
-        "close": float(data["close"]),
-        "startTimestamp": data.get("startTimestamp"),
-        "endTimestamp": data.get("endTimestamp"),
-    }
-def main():
+        raise HistoricalDataError(f"Network error: {exc}") from exc
     try:
-        result = fetch_historical_gold_data()
-        print("Historical API request: SUCCESS")
-        print(f"Open:  ${result['open']:.2f}")
-        print(f"High:  ${result['high']:.2f}")
-        print(f"Low:   ${result['low']:.2f}")
-        print(f"Close: ${result['close']:.2f}")
-        print(f"Start timestamp: {result['startTimestamp']}")
-        print(f"End timestamp:   {result['endTimestamp']}")
-        print(
-            "\nNOTE: This response contains one OHLC object. "
-            "It does not prove that daily historical candles "
-            "were returned."
-        )
-    except RuntimeError as exc:
+        rows = json.loads(body)
+    except json.JSONDecodeError as exc:
+        raise HistoricalDataError("Response is not valid JSON.") from exc
+    return parse_daily_rows(rows)
+
+
+def main():
+    api_key = os.environ.get("GOLD_API_KEY")
+    if not api_key:
+        print("GOLD_API_KEY is missing.", file=sys.stderr)
+        return 1
+    try:
+        series = fetch_daily_avg(api_key)
+    except HistoricalDataError as exc:
         print(f"Historical data error: {exc}", file=sys.stderr)
         return 1
+    today = datetime.now(timezone.utc).date()
+    days = keep_trading_days(series, today)
+    print("Series type: DAILY AVERAGE price (not the daily close)")
+    print(f"Raw rows: {len(series)}  Trading days kept: {len(days)}")
+    print(f"First: {days[0][0]} {days[0][1]:.2f}  Last: {days[-1][0]} {days[-1][1]:.2f}")
+    if len(days) < MIN_PRICES:
+        print(f"Not enough data: need {MIN_PRICES}, got {len(days)}.", file=sys.stderr)
+        return 1
+    print("Historical data check: OK")
     return 0
+
+
 if __name__ == "__main__":
     raise SystemExit(main())
